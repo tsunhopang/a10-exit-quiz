@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A10 Highway Exits Counting Quiz</title>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        
+        // Simple icon components
+        const ArrowRight = ({size = 24, className = ""}) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
+                <polyline points="12 5 19 12 12 19"></polyline>
+            </svg>
+        );
+        
+        const Check = ({size = 24}) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="20 6 9 17 4 12"></polyline>
+            </svg>
+        );
+        
+        const X = ({size = 24}) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <line x1="18" y1="6" x2="6" y2="18"></line>
+                <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+        );
+        
+        const RotateCcw = ({size = 16}) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <polyline points="1 4 1 10 7 10"></polyline>
+                <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"></path>
+            </svg>
+        );
+        
+        const MapPin = ({size = 24, className = ""}) => (
+            <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className={className}>
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+        );
+
+        const A10ExitCountQuiz = () => {
+          const counterClockwise = [
+            { number: 'S101', name: 'Hemhavens' },
+            { number: 'S102', name: 'Sloterdijk' },
+            { number: 'S103/S104', name: 'Bos en Lommer / Slotermeer' },
+            { number: 'S105', name: 'Baarsjes' },
+            { number: 'S106', name: 'Osdorp' },
+            { number: 'S107', name: 'Slotervaart' }
+          ];
+
+          const clockwise = [
+            { number: 'S107', name: 'Slotervaart' },
+            { number: 'S106', name: 'Osdorp' },
+            { number: 'S105/S104', name: 'Bos en Lommer / Slotermeer' },
+            { number: 'S103', name: 'Westerpark' },
+            { number: 'S102', name: 'Sloterdijk' },
+            { number: 'S101', name: 'Hemhavens' }
+          ];
+
+          const [score, setScore] = useState(0);
+          const [attempts, setAttempts] = useState(0);
+          const [currentQuestion, setCurrentQuestion] = useState(null);
+          const [userAnswer, setUserAnswer] = useState('');
+          const [showResult, setShowResult] = useState(false);
+          const [useOneExit, setUseOneExit] = useState(true);
+
+          const generateNextExitQuestion = () => {
+            const direction = Math.random() < 0.5 ? 'ccw' : 'cw';
+            const exits = direction === 'ccw' ? counterClockwise : clockwise;
+            const numExits = useOneExit ? 1 : Math.random() < 0.5 ? 1 : 2;
+            const maxStart = exits.length - numExits - 1;
+            const startIdx = Math.floor(Math.random() * maxStart);
+            const givenExits = exits.slice(startIdx, startIdx + numExits);
+            const correctAnswer = exits[startIdx + numExits];
+            
+            return {
+              type: 'next',
+              givenExits,
+              correctAnswer,
+              direction
+            };
+          };
+
+          const generateCountQuestion = () => {
+            const direction = Math.random() < 0.5 ? 'ccw' : 'cw';
+            const exits = direction === 'ccw' ? counterClockwise : clockwise;
+            const startIdx = Math.floor(Math.random() * (exits.length - 1));
+            const currentExit = exits[startIdx];
+            const maxDistance = exits.length - startIdx - 1;
+            const distance = Math.floor(Math.random() * maxDistance) + 1;
+            const destinationExit = exits[startIdx + distance];
+            const exitNumber = distance;
+            
+            return {
+              type: 'count',
+              currentExit,
+              destinationExit,
+              correctAnswer: exitNumber,
+              direction
+            };
+          };
+
+          const generateQuestion = () => {
+            const type = Math.random() < 0.5 ? 'next' : 'count';
+            if (type === 'next') {
+              setCurrentQuestion(generateNextExitQuestion());
+            } else {
+              setCurrentQuestion(generateCountQuestion());
+            }
+            setUserAnswer('');
+            setShowResult(false);
+          };
+
+          useEffect(() => {
+            generateQuestion();
+          }, [useOneExit]);
+
+          const normalizeAnswer = (answer) => {
+            return answer.toLowerCase().trim().replace(/\s+/g, ' ');
+          };
+
+          const checkAnswer = () => {
+            if (showResult) return;
+            setShowResult(true);
+            setAttempts(attempts + 1);
+            
+            if (currentQuestion.type === 'next') {
+              const normalized = normalizeAnswer(userAnswer);
+              const correctNumber = normalizeAnswer(currentQuestion.correctAnswer.number);
+              const correctName = normalizeAnswer(currentQuestion.correctAnswer.name);
+              const isCorrect = normalized.includes(correctNumber) || 
+                               correctName.includes(normalized) ||
+                               normalized.includes(correctName);
+              if (isCorrect && normalized.length > 2) {
+                setScore(score + 1);
+              }
+            } else {
+              const userNumber = parseInt(userAnswer.trim());
+              if (userNumber === currentQuestion.correctAnswer) {
+                setScore(score + 1);
+              }
+            }
+          };
+
+          const handleKeyPress = (e) => {
+            if (e.key === 'Enter' && userAnswer.trim() !== '' && !showResult) {
+              checkAnswer();
+            }
+          };
+
+          const nextQuestion = () => {
+            generateQuestion();
+          };
+
+          const reset = () => {
+            setScore(0);
+            setAttempts(0);
+            generateQuestion();
+          };
+
+          if (!currentQuestion) return <div>Loading...</div>;
+
+          const isCorrect = showResult && (() => {
+            if (currentQuestion.type === 'next') {
+              const normalized = normalizeAnswer(userAnswer);
+              const correctNumber = normalizeAnswer(currentQuestion.correctAnswer.number);
+              const correctName = normalizeAnswer(currentQuestion.correctAnswer.name);
+              return (normalized.includes(correctNumber) || 
+                      correctName.includes(normalized) ||
+                      normalized.includes(correctName)) && normalized.length > 2;
+            } else {
+              const userNumber = parseInt(userAnswer.trim());
+              return userNumber === currentQuestion.correctAnswer;
+            }
+          })();
+
+          const getOrdinal = (num) => {
+            if (num === 1) return '1st';
+            if (num === 2) return '2nd';
+            if (num === 3) return '3rd';
+            return num + 'th';
+          };
+
+          return (
+            <div className="max-w-2xl mx-auto p-6 bg-gradient-to-br from-blue-50 to-indigo-50 min-h-screen">
+              <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
+                <h1 className="text-3xl font-bold text-indigo-900 mb-2">A10 Highway Exits Counting Quiz</h1>
+                <p className="text-gray-600 mb-4">Practice memorizing the exit sequence</p>
+                
+                <div className="flex justify-between items-center mb-4">
+                  <div className="text-lg font-semibold text-indigo-700">
+                    Score: {score} / {attempts}
+                    {attempts > 0 && <span className="text-sm text-gray-500 ml-2">
+                      ({Math.round((score / attempts) * 100)}%)
+                    </span>}
+                  </div>
+                  <button
+                    onClick={reset}
+                    className="flex items-center gap-2 px-4 py-2 bg-gray-200 hover:bg-gray-300 rounded-lg transition"
+                  >
+                    <RotateCcw size={16} />
+                    Reset
+                  </button>
+                </div>
+
+                <div className="mb-6">
+                  <label className="flex items-center gap-2 text-sm font-medium text-gray-700">
+                    <input
+                      type="checkbox"
+                      checked={useOneExit}
+                      onChange={(e) => setUseOneExit(e.target.checked)}
+                      className="w-4 h-4"
+                    />
+                    Show only one exit for "next exit" questions
+                  </label>
+                </div>
+              </div>
+
+              <div className="bg-white rounded-lg shadow-lg p-6">
+                {currentQuestion.type === 'next' ? (
+                  <>
+                    <div className="mb-6">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="bg-indigo-600 text-white px-3 py-1 rounded-full text-sm font-semibold">
+                          Next Exit Question
+                        </div>
+                      </div>
+                      <h2 className="text-xl font-semibold text-gray-800 mb-4">
+                        You just passed:
+                      </h2>
+                      <div className="flex items-center gap-3 bg-indigo-100 p-4 rounded-lg">
+                        {currentQuestion.givenExits.map((exit, idx) => (
+                          <React.Fragment key={idx}>
+                            <div className="flex flex-col">
+                              <span className="text-lg font-bold text-indigo-900">{exit.number}</span>
+                              <span className="text-sm text-indigo-700">{exit.name}</span>
+                            </div>
+                            {idx < currentQuestion.givenExits.length - 1 && (
+                              <ArrowRight className="text-indigo-600" size={24} />
+                            )}
+                          </React.Fragment>
+                        ))}
+                      </div>
+                    </div>
+
+                    <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                      What is the next exit?
+                    </h3>
+
+                    <div className="mb-4">
+                      <input
+                        type="text"
+                        value={userAnswer}
+                        onChange={(e) => setUserAnswer(e.target.value)}
+                        onKeyPress={handleKeyPress}
+                        placeholder="Type the exit number or name..."
+                        disabled={showResult}
+                        className="w-full p-4 text-lg border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none disabled:bg-gray-100"
+                        autoFocus
+                      />
+                      <p className="text-sm text-gray-500 mt-2">
+                        Tip: You can type just the number (e.g., "S105") or the name (e.g., "Baarsjes")
+                      </p>
+                    </div>
+                  </>
+                ) : (
+                  <>
+                    <div className="mb-6">
+                      <div className="flex items-center gap-2 mb-4">
+                        <div className="bg-green-600 text-white px-3 py-1 rounded-full text-sm font-semibold">
+                          Exit Counting Question
+                        </div>
+                      </div>
+                      <h2 className="text-xl font-semibold text-gray-800 mb-4">
+                        You are currently at:
+                      </h2>
+                      <div className="bg-green-100 p-4 rounded-lg mb-4">
+                        <div className="flex items-center gap-2">
+                          <MapPin className="text-green-700" size={24} />
+                          <div className="flex flex-col">
+                            <span className="text-lg font-bold text-green-900">{currentQuestion.currentExit.number}</span>
+                            <span className="text-sm text-green-700">{currentQuestion.currentExit.name}</span>
+                          </div>
+                        </div>
+                      </div>
+
+                      <h2 className="text-xl font-semibold text-gray-800 mb-4">
+                        You want to exit at:
+                      </h2>
+                      <div className="bg-orange-100 p-4 rounded-lg">
+                        <div className="flex flex-col">
+                          <span className="text-lg font-bold text-orange-900">{currentQuestion.destinationExit.name}</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <h3 className="text-lg font-semibold text-gray-800 mb-4">
+                      Which exit should you take? (1st, 2nd, 3rd, etc.)
+                    </h3>
+
+                    <div className="mb-4">
+                      <input
+                        type="number"
+                        value={userAnswer}
+                        onChange={(e) => setUserAnswer(e.target.value)}
+                        onKeyPress={handleKeyPress}
+                        placeholder="Enter a number (e.g., 3)"
+                        disabled={showResult}
+                        min="1"
+                        max="6"
+                        className="w-full p-4 text-lg border-2 border-gray-300 rounded-lg focus:border-indigo-500 focus:outline-none disabled:bg-gray-100"
+                        autoFocus
+                      />
+                      <p className="text-sm text-gray-500 mt-2">
+                        Tip: Count how many exits you'll pass before reaching your destination
+                      </p>
+                    </div>
+                  </>
+                )}
+
+                {!showResult && (
+                  <button
+                    onClick={checkAnswer}
+                    disabled={userAnswer.trim() === ''}
+                    className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition disabled:bg-gray-400 disabled:cursor-not-allowed"
+                  >
+                    Check Answer
+                  </button>
+                )}
+
+                {showResult && (
+                  <div className="mt-6">
+                    <div className={`p-4 rounded-lg mb-4 ${
+                      isCorrect
+                        ? 'bg-green-100 text-green-800'
+                        : 'bg-red-100 text-red-800'
+                    }`}>
+                      {isCorrect ? (
+                        <div>
+                          <div className="flex items-center gap-2 font-semibold mb-2">
+                            <Check size={24} />
+                            Correct! Well done!
+                          </div>
+                          {currentQuestion.type === 'next' ? (
+                            <div className="text-sm">
+                              The next exit is <strong>{currentQuestion.correctAnswer.number} {currentQuestion.correctAnswer.name}</strong>
+                            </div>
+                          ) : (
+                            <div className="text-sm">
+                              Yes! <strong>{currentQuestion.destinationExit.name}</strong> is the <strong>{getOrdinal(currentQuestion.correctAnswer)} exit</strong> from your current position.
+                            </div>
+                          )}
+                        </div>
+                      ) : (
+                        <div>
+                          <div className="flex items-center gap-2 font-semibold mb-2">
+                            <X size={24} />
+                            Incorrect
+                          </div>
+                          {currentQuestion.type === 'next' ? (
+                            <div className="text-sm">
+                              You answered: <strong>{userAnswer || '(empty)'}</strong><br />
+                              Correct answer: <strong>{currentQuestion.correctAnswer.number} {currentQuestion.correctAnswer.name}</strong>
+                            </div>
+                          ) : (
+                            <div className="text-sm">
+                              You answered: <strong>{userAnswer || '(empty)'}</strong><br />
+                              Correct answer: <strong>{getOrdinal(currentQuestion.correctAnswer)} exit</strong><br />
+                              ({currentQuestion.destinationExit.name} is the {getOrdinal(currentQuestion.correctAnswer)} exit from {currentQuestion.currentExit.name})
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      onClick={nextQuestion}
+                      className="w-full py-3 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition"
+                    >
+                      Next Question
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-6 bg-white rounded-lg shadow-lg p-4 text-sm text-gray-600">
+                <p className="font-semibold mb-2">Study Guide:</p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <p className="font-medium text-indigo-700 mb-1">Counter-clockwise:</p>
+                    <p className="text-xs">S101 Hemhavens → S102 Sloterdijk → S103/S104 Bos en Lommer / Slotermeer → S105 Baarsjes → S106 Osdorp → S107 Slotervaart</p>
+                  </div>
+                  <div>
+                    <p className="font-medium text-indigo-700 mb-1">Clockwise:</p>
+                    <p className="text-xs">S107 Slotervaart → S106 Osdorp → S105/S104 Bos en Lommer / Slotermeer → S103 Westerpark → S102 Sloterdijk → S101 Hemhavens</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        };
+
+        ReactDOM.render(<A10ExitCountQuiz />, document.getElementById('root'));
+    </script>
+</body>
+</html>
